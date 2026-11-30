@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ShieldCheck, Lock, CreditCard, Truck, Gift, ArrowRight, ArrowLeft, 
-  ShoppingBag, Sparkles, CheckCircle, Smartphone, Building2, Banknote 
+  ShoppingBag, Sparkles, CheckCircle, Smartphone, Building2, Banknote,
+  Printer, Download, QrCode
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useCurrency } from '../hooks/useCurrency.jsx';
@@ -45,7 +46,7 @@ export default function CheckoutPage({
   const [shippingMethod, setShippingMethod] = useState('standard'); // 'standard', 'express', 'whiteglove'
 
   // Payment State
-  const [paymentTab, setPaymentTab] = useState('upi'); // 'upi', 'card', 'netbanking', 'cod'
+  const [paymentTab, setPaymentTab] = useState('online'); // 'online' (Razorpay UPI/Cards/NetBanking), 'cod'
   const [upiId, setUpiId] = useState('patron@okhdfcbank');
   const [cardNumber, setCardNumber] = useState('4532 •••• •••• 8912');
   const [cardName, setCardName] = useState('Patron Member');
@@ -193,13 +194,21 @@ export default function CheckoutPage({
       rzp.open();
     });
   };
-    const handlePlaceOrder = async (e) => {
+  const handlePlaceOrder = async (e) => {
     e.preventDefault();
 
-    const paymentResult = await initiateRazorpayPayment();
-    if (!paymentResult) {
-      // Payment popup was closed or failed — stop here, don't save an order
-      return;
+    let paymentResult = null;
+    let paymentMethodTitle = 'Online Payment (Razorpay - UPI / Cards / NetBanking)';
+
+    if (paymentTab === 'online') {
+      paymentResult = await initiateRazorpayPayment();
+      if (!paymentResult) {
+        // Payment popup was closed or failed — stop here, don't save an order
+        return;
+      }
+    } else {
+      // Cash on Delivery
+      paymentMethodTitle = 'Cash on Delivery (Pay on Arrival)';
     }
 
     const orderNumber = `AP-IN-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -208,19 +217,15 @@ export default function CheckoutPage({
       ? 'Standard Pan-India Delivery (2-4 Days)'
       : (shippingMethod === 'express' ? 'Express Priority Air (1-2 Days)' : 'White-Glove Keepsake Box & Wax Seal');
 
-    const paymentMethodTitle = paymentTab === 'upi'
-      ? `UPI (${upiId})`
-      : (paymentTab === 'card' ? 'Credit / Debit Card (RuPay/Visa/MasterCard)' : (paymentTab === 'netbanking' ? `NetBanking (${selectedBank})` : 'Cash on Delivery'));
-
     // 1. Insert the order
     const { data: orderRow, error: orderInsertError } = await supabase
       .from('orders')
-        .insert({
+      .insert({
         user_id: user.id,
         order_number: orderNumber,
-        status: 'paid',
-        razorpay_payment_id: paymentResult.razorpay_payment_id,
-        razorpay_order_id: paymentResult.razorpay_order_id,
+        status: paymentTab === 'online' ? 'paid' : 'pending_cod',
+        razorpay_payment_id: paymentResult?.razorpay_payment_id || null,
+        razorpay_order_id: paymentResult?.razorpay_order_id || null,
         subtotal,
         discount_amount: discountAmount,
         shipping_cost: shippingCost,
@@ -329,9 +334,20 @@ export default function CheckoutPage({
           </div>
 
           <div className="confirmation-receipt-card">
-            <div className="receipt-header">
-              <h3>Order Receipt &bull; {confirmedOrder.orderNumber}</h3>
-              <span className="receipt-date">{confirmedOrder.date}</span>
+            <div className="receipt-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3>Tax Invoice & Receipt &bull; #{confirmedOrder.orderNumber}</h3>
+                <span className="receipt-date">{confirmedOrder.date}</span>
+              </div>
+              <button 
+                type="button" 
+                onClick={() => window.print()} 
+                className="btn-luxury-outline"
+                style={{ padding: '6px 14px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Printer size={15} />
+                <span>Print / Download PDF</span>
+              </button>
             </div>
 
             <div className="receipt-items-list">
@@ -516,64 +532,84 @@ export default function CheckoutPage({
           {currentStep === 3 && (
             <div className="step-card">
               <h2 className="step-title">3. Secure Payment Method</h2>
-              <div className="payment-tabs-row">
-                <button className={`payment-tab-btn ${paymentTab === 'upi' ? 'active' : ''}`} onClick={() => setPaymentTab('upi')}><Smartphone size={16} /><span>UPI / QR</span></button>
-                <button className={`payment-tab-btn ${paymentTab === 'card' ? 'active' : ''}`} onClick={() => setPaymentTab('card')}><CreditCard size={16} /><span>Cards (RuPay/Visa/MC)</span></button>
-                <button className={`payment-tab-btn ${paymentTab === 'netbanking' ? 'active' : ''}`} onClick={() => setPaymentTab('netbanking')}><Building2 size={16} /><span>NetBanking</span></button>
-                <button className={`payment-tab-btn ${paymentTab === 'cod' ? 'active' : ''}`} onClick={() => setPaymentTab('cod')}><Banknote size={16} /><span>Cash on Delivery</span></button>
+              
+              <div className="payment-tabs-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <button 
+                  type="button" 
+                  className={`payment-tab-btn ${paymentTab === 'online' ? 'active' : ''}`} 
+                  onClick={() => setPaymentTab('online')}
+                >
+                  <Smartphone size={17} />
+                  <span>UPI / Cards / NetBanking</span>
+                </button>
+                <button 
+                  type="button" 
+                  className={`payment-tab-btn ${paymentTab === 'cod' ? 'active' : ''}`} 
+                  onClick={() => setPaymentTab('cod')}
+                >
+                  <Banknote size={17} />
+                  <span>Cash on Delivery</span>
+                </button>
               </div>
-              {paymentTab === 'upi' && (
+
+              {paymentTab === 'online' && (
                 <div className="card-payment-form">
-                  <div className="upi-payment-box" style={{ background: '#FAF7F2', padding: '16px', borderRadius: '8px', border: '1px solid #E5DFD7', marginBottom: '16px' }}>
-                    <p style={{ margin: '0 0 10px 0', fontSize: '0.9rem', color: '#2D2A26' }}><strong>Instant UPI Payment:</strong> Pay seamlessly with Google Pay, PhonePe, Paytm, CRED, or BHIM.</p>
-                    <div className="form-group" style={{ marginBottom: 0 }}><label>Enter Your UPI ID *</label><input type="text" required placeholder="yourname@okhdfcbank" value={upiId} onChange={(e) => setUpiId(e.target.value)} className="form-input" /></div>
-                  </div>
-                </div>
-              )}
-              {paymentTab === 'card' && (
-                <div className="card-payment-form">
-                  <div className="live-card-preview">
-                    <div className="card-chip" /><span className="preview-card-number">{cardNumber || '•••• •••• •••• ••••'}</span>
-                    <div className="preview-card-bottom">
-                      <div><span className="preview-label">CARDHOLDER</span><span className="preview-val">{cardName || fullName || 'NAME'}</span></div>
-                      <div><span className="preview-label">EXPIRES</span><span className="preview-val">{cardExp || 'MM/YY'}</span></div>
+                  <div className="upi-payment-box" style={{ background: '#FAF7F2', padding: '20px', borderRadius: '10px', border: '1px solid #E5DFD7', marginBottom: '18px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+                      <span style={{ background: '#2D2A26', color: '#fff', borderRadius: '4px', padding: '4px 8px', fontSize: '0.75rem', fontWeight: 600 }}>SECURED BY RAZORPAY</span>
+                      <span style={{ fontSize: '0.8rem', color: '#686256' }}>Instant UPI QR, GPay, PhonePe, Cards, NetBanking</span>
+                    </div>
+
+                    <p style={{ margin: '0 0 14px 0', fontSize: '0.92rem', color: '#2D2A26', lineHeight: 1.5 }}>
+                      When you click <strong>Proceed to Pay</strong>, the secure Razorpay window will open where you can:
+                    </p>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginTop: '10px' }}>
+                      <div style={{ background: '#fff', padding: '10px', borderRadius: '6px', border: '1px solid #ECE6DD', textAlign: 'center' }}>
+                        <QrCode size={20} color="#B8925A" style={{ margin: '0 auto 4px' }} />
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2D2A26' }}>Scan UPI QR</div>
+                        <div style={{ fontSize: '0.68rem', color: '#8A8478' }}>Any UPI App</div>
+                      </div>
+                      <div style={{ background: '#fff', padding: '10px', borderRadius: '6px', border: '1px solid #ECE6DD', textAlign: 'center' }}>
+                        <Smartphone size={20} color="#B8925A" style={{ margin: '0 auto 4px' }} />
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2D2A26' }}>GPay / PhonePe</div>
+                        <div style={{ fontSize: '0.68rem', color: '#8A8478' }}>Direct UPI Intent</div>
+                      </div>
+                      <div style={{ background: '#fff', padding: '10px', borderRadius: '6px', border: '1px solid #ECE6DD', textAlign: 'center' }}>
+                        <CreditCard size={20} color="#B8925A" style={{ margin: '0 auto 4px' }} />
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2D2A26' }}>Credit / Debit</div>
+                        <div style={{ fontSize: '0.68rem', color: '#8A8478' }}>Visa, MC, RuPay</div>
+                      </div>
+                      <div style={{ background: '#fff', padding: '10px', borderRadius: '6px', border: '1px solid #ECE6DD', textAlign: 'center' }}>
+                        <Building2 size={20} color="#B8925A" style={{ margin: '0 auto 4px' }} />
+                        <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2D2A26' }}>NetBanking</div>
+                        <div style={{ fontSize: '0.68rem', color: '#8A8478' }}>50+ Indian Banks</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="form-group"><label>Card Number</label><input type="text" required placeholder="4532 •••• •••• 4242" value={cardNumber} onChange={(e) => setCardNumber(e.target.value)} className="form-input" /></div>
-                  <div className="form-group"><label>Name on Card</label><input type="text" required placeholder="Name as printed on card" value={cardName} onChange={(e) => setCardName(e.target.value)} className="form-input" /></div>
-                  <div className="form-grid-2">
-                    <div className="form-group"><label>Expiration (MM/YY)</label><input type="text" required placeholder="12/28" value={cardExp} onChange={(e) => setCardExp(e.target.value)} className="form-input" /></div>
-                    <div className="form-group"><label>Security CVV / CVC</label><input type="text" required placeholder="892" value={cardCvc} onChange={(e) => setCardCvc(e.target.value)} className="form-input" /></div>
-                  </div>
                 </div>
               )}
-              {paymentTab === 'netbanking' && (
-                <div className="card-payment-form">
-                  <div className="form-group">
-                    <label>Select Your Bank</label>
-                    <select value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className="form-input">
-                      <option value="HDFC Bank">HDFC Bank</option>
-                      <option value="ICICI Bank">ICICI Bank</option>
-                      <option value="State Bank of India (SBI)">State Bank of India (SBI)</option>
-                      <option value="Axis Bank">Axis Bank</option>
-                      <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
-                      <option value="IndusInd Bank">IndusInd Bank</option>
-                    </select>
-                  </div>
-                </div>
-              )}
+
               {paymentTab === 'cod' && (
                 <div className="card-payment-form">
-                  <div style={{ background: '#FAF7F2', padding: '16px', borderRadius: '8px', border: '1px solid #E5DFD7' }}>
-                    <p style={{ margin: 0, fontSize: '0.9rem', color: '#2D2A26' }}><strong>Cash on Delivery:</strong> Pay via cash or courier UPI QR upon arrival at your doorstep. Verified delivery OTP required.</p>
+                  <div style={{ background: '#FAF7F2', padding: '18px', borderRadius: '8px', border: '1px solid #E5DFD7', marginBottom: '18px' }}>
+                    <p style={{ margin: '0 0 6px 0', fontSize: '0.9rem', color: '#2D2A26' }}><strong>Cash on Delivery:</strong> Pay via cash or courier UPI QR upon arrival at your doorstep.</p>
+                    <span style={{ fontSize: '0.8rem', color: '#8A8478' }}>Verified delivery OTP required upon delivery.</span>
                   </div>
                 </div>
               )}
+
               <div className="step-actions-row">
                 <button type="button" className="btn-luxury-outline" onClick={() => setCurrentStep(2)}><ArrowLeft size={16} /><span>Back to Shipping</span></button>
                 <button type="button" className="btn-luxury-cta place-order-btn" onClick={handlePlaceOrder} disabled={placingOrder}>
                   <Lock size={15} />
-                  <span>{placingOrder ? 'Placing Order...' : `Complete Order • ${formatPrice(grandTotal)}`}</span>
+                  <span>
+                    {placingOrder 
+                      ? 'Processing Payment...' 
+                      : (paymentTab === 'online' 
+                          ? `Pay Now with Razorpay • ${formatPrice(grandTotal)}` 
+                          : `Confirm Order (COD) • ${formatPrice(grandTotal)}`)}
+                  </span>
                 </button>
                 {orderError && (
                   <p style={{ color: '#B33A3A', fontSize: '0.85rem', marginTop: '8px' }}>{orderError}</p>
