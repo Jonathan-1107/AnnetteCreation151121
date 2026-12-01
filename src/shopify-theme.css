@@ -648,3 +648,199 @@ h1, h2, h3, h4, h5, h6 {
     height: 50px;
   }
 }
+
+
+/* ============================================================
+   CHECKOUT PAYMENT TABS, QR CODE PANEL & BLOOD-RED ERROR
+   ============================================================ */
+.payment-tabs-row.payment-tabs-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 22px !important;
+}
+
+.payment-tabs-grid .payment-tab-btn {
+  padding: 12px 10px !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.payment-tabs-grid .payment-tab-btn:hover {
+  border-color: var(--accent-gold, #b8925a);
+}
+
+.upi-qr-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-items: center;
+  background: #FAF7F2;
+  padding: 20px;
+  border-radius: 10px;
+  border: 1px solid #E5DFD7;
+  margin-bottom: 18px;
+}
+
+.upi-qr-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.upi-qr-frame {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid #E5DFD7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upi-qr-img {
+  width: 156px;
+  height: 156px;
+  display: block;
+}
+
+.upi-qr-caption {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #5F5E5A;
+  text-align: center;
+}
+
+.upi-input-col {
+  flex: 1;
+  min-width: 220px;
+}
+
+.upi-panel-heading {
+  margin: 0 0 6px 0;
+  font-size: 0.95rem;
+  color: #2D2A26;
+}
+
+.upi-panel-sub {
+  margin: 0 0 14px 0;
+  font-size: 0.84rem;
+  color: #686256;
+  line-height: 1.45;
+}
+
+.upi-apps-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.upi-apps-strip img {
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid #ECE6DD;
+}
+
+.gpay-phonepe-pills {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 14px 0;
+  flex-wrap: wrap;
+}
+
+.upi-app-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #D8CFC2;
+  background: #ffffff;
+  color: #2D2A26;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.upi-app-pill img {
+  height: 20px;
+  width: auto;
+  object-fit: contain;
+}
+
+.upi-app-pill.selected {
+  border-color: #B8925A;
+  background: #FFF9EF;
+  box-shadow: 0 0 0 1px #B8925A;
+}
+
+.upi-helper-note {
+  display: block;
+  font-size: 0.78rem;
+  color: #787268;
+}
+
+.netbanking-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.netbanking-pill {
+  padding: 9px 10px;
+  border: 1px solid #DDD4C6;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #2D2A26;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.netbanking-pill.selected {
+  border-color: #B8925A;
+  background: #FFF9EF;
+  color: #7A5C2E;
+  box-shadow: 0 0 0 1px #B8925A;
+}
+
+.checkout-pay-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.checkout-blood-error {
+  color: #8B0000 !important; /* Dark blood red */
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 12px 0 0 0;
+  text-align: right;
+  line-height: 1.4;
+}
+
+@media (max-width: 600px) {
+  .upi-qr-panel {
+    justify-content: center;
+  }
+  .checkout-pay-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .checkout-blood-error {
+    text-align: center;
+  }
+}
