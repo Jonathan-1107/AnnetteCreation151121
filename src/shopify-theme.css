@@ -844,3 +844,91 @@ h1, h2, h3, h4, h5, h6 {
     text-align: center;
   }
 }
+
+
+/* ============================================================
+   CHECKOUT SUMMARY QTY STEPPER, REMOVE BTN, PIN LOOKUP & UPI BADGES
+   ============================================================ */
+.summary-item-editable {
+  align-items: flex-start !important;
+}
+
+.summary-qty-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.summary-qty-selector {
+  height: 26px;
+}
+
+.summary-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid #E5DFD7;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #8B0000;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.summary-remove-btn:hover {
+  background: #FFF2F2;
+  border-color: #8B0000;
+}
+
+.upi-qr-unconfigured {
+  width: 156px;
+  height: 156px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  padding: 12px;
+  color: #686256;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  background: #FAF7F2;
+  border-radius: 6px;
+}
+
+.upi-app-text-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #2D2A26;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pin-lookup-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #686256;
+}
+
+.pin-lookup-hint.found {
+  color: #2B6E3F;
+}
+
+.pin-lookup-hint.not_found {
+  color: #8B0000;
+}

@@ -1,22 +1,58 @@
 import React, { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { 
-  ShieldCheck, Lock, CreditCard, Truck, Gift, ArrowRight, ArrowLeft, 
+  ShieldCheck, Lock, CreditCard, Gift, ArrowRight, ArrowLeft, 
   ShoppingBag, Sparkles, CheckCircle, Smartphone, Building2, Banknote,
-  Printer, QrCode
+  Printer, QrCode, Plus, Minus, Trash2, MapPin
 } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { useCurrency } from '../hooks/useCurrency.jsx';
 
 const INDIAN_STATES = [
-  "Andhra Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Delhi",
-  "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand",
-  "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab",
-  "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal"
+  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
+  "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa",
+  "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka",
+  "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
+  "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim",
+  "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal"
 ];
+
+const COUNTRY_CONFIGS = [
+  { code: 'IN', name: 'India', postalLabel: 'PIN Code *', postalPlaceholder: '500070', postalRequired: true, stateLabel: 'State *' },
+  { code: 'IE', name: 'Ireland', postalLabel: 'Eircode / Postal Code (Optional)', postalPlaceholder: 'e.g. D02 X285 (Optional)', postalRequired: false, stateLabel: 'County / Region *' },
+  { code: 'AE', name: 'United Arab Emirates', postalLabel: 'Postal Code (Optional)', postalPlaceholder: 'Not required in UAE', postalRequired: false, stateLabel: 'Emirate *' },
+  { code: 'US', name: 'United States', postalLabel: 'ZIP Code *', postalPlaceholder: '90210', postalRequired: true, stateLabel: 'State *' },
+  { code: 'GB', name: 'United Kingdom', postalLabel: 'Postcode *', postalPlaceholder: 'SW1A 1AA', postalRequired: true, stateLabel: 'County / Region *' },
+  { code: 'CA', name: 'Canada', postalLabel: 'Postal Code *', postalPlaceholder: 'M5V 2T6', postalRequired: true, stateLabel: 'Province *' },
+  { code: 'AU', name: 'Australia', postalLabel: 'Postcode *', postalPlaceholder: '2000', postalRequired: true, stateLabel: 'State / Territory *' },
+  { code: 'DE', name: 'Germany', postalLabel: 'Postal Code (PLZ) *', postalPlaceholder: '10115', postalRequired: true, stateLabel: 'State *' },
+  { code: 'FR', name: 'France', postalLabel: 'Code Postal *', postalPlaceholder: '75001', postalRequired: true, stateLabel: 'Region *' },
+  { code: 'SG', name: 'Singapore', postalLabel: 'Postal Code *', postalPlaceholder: '238859', postalRequired: true, stateLabel: 'District / Region' },
+  { code: 'HK', name: 'Hong Kong', postalLabel: 'Postal Code (Optional)', postalPlaceholder: 'Not required in HK', postalRequired: false, stateLabel: 'District *' },
+  { code: 'OTHER', name: 'Other Country', postalLabel: 'Postal / ZIP Code (Optional)', postalPlaceholder: 'Enter if applicable', postalRequired: false, stateLabel: 'State / Province / Region *' }
+];
+
+const UPI_APPS = [
+  { id: 'phonepe', label: 'PhonePe', placeholder: 'yourmobile@ybl', img: '/video/phone_pe.png' },
+  { id: 'gpay', label: 'Google Pay', placeholder: 'yourname@okicici', img: '/video/Google_pay.png' },
+  { id: 'paytm', label: 'Paytm', placeholder: 'yourmobile@paytm', img: '/video/pay_tm.png' },
+  { id: 'cred', label: 'CRED UPI', placeholder: 'yourname@axisb', badge: 'CRED' },
+  { id: 'amazonpay', label: 'Amazon Pay', placeholder: 'yourmobile@apl', badge: 'Amazon Pay' },
+  { id: 'bhim', label: 'BHIM UPI', placeholder: 'yourname@upi', img: '/video/bhim_pay.png' }
+];
+
+function matchIndianState(apiState) {
+  if (!apiState) return null;
+  const norm = apiState.trim().toLowerCase().replace('&', 'and');
+  return INDIAN_STATES.find((s) => s.toLowerCase() === norm)
+    || INDIAN_STATES.find((s) => norm.includes(s.toLowerCase()) || s.toLowerCase().includes(norm))
+    || null;
+}
 
 export default function CheckoutPage({ 
   cartItems = [], 
+  onUpdateQty,
+  onRemoveItem,
   onClearCart, 
   onNavigate,
   appliedDiscount = 0,
@@ -24,16 +60,16 @@ export default function CheckoutPage({
   onAddOrder,
   user 
 }) {
-  const { currency, convertPrice, formatPrice } = useCurrency();
+  const { convertPrice, formatPrice } = useCurrency();
   const [currentStep, setCurrentStep] = useState(1); // 1: Address, 2: Shipping, 3: Payment, 4: Confirmation
   
   // Form State
   const [email, setEmail] = useState(user?.email || '');
   const [fullName, setFullName] = useState(user?.user_metadata?.full_name || '');
   useEffect(() => {
-  if (user?.email) setEmail(user.email);
-  if (user?.user_metadata?.full_name) setFullName(user.user_metadata.full_name);
-}, [user]);
+    if (user?.email) setEmail(user.email);
+    if (user?.user_metadata?.full_name) setFullName(user.user_metadata.full_name);
+  }, [user]);
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [apt, setApt] = useState('');
@@ -41,7 +77,99 @@ export default function CheckoutPage({
   const [state, setState] = useState('Maharashtra');
   const [zip, setZip] = useState('');
   const [country, setCountry] = useState('India');
+  const [pinLookupStatus, setPinLookupStatus] = useState(''); // '', 'loading', 'found', 'not_found'
+  const [pinLookupText, setPinLookupText] = useState('');
   const [saveInfo, setSaveInfo] = useState(true);
+
+  const selectedCountryConfig = COUNTRY_CONFIGS.find((c) => c.name === country) || COUNTRY_CONFIGS[COUNTRY_CONFIGS.length - 1];
+
+  // Auto-reveal City, State & Country from PIN / Postal Code
+  useEffect(() => {
+    const trimmed = zip.trim();
+    if (!trimmed) {
+      setPinLookupStatus('');
+      setPinLookupText('');
+      return;
+    }
+
+    // 1. Indian 6-digit PIN lookup (works when India is selected, or auto-detects 6-digit Indian PIN)
+    if (country === 'India' && /^\d{6}$/.test(trimmed)) {
+      let cancelled = false;
+      setPinLookupStatus('loading');
+      setPinLookupText('Looking up PIN code...');
+      fetch(`https://api.postalpincode.in/pincode/${trimmed}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled) return;
+          const record = Array.isArray(data) ? data[0] : null;
+          const postOffice = record?.Status === 'Success' && record?.PostOffice?.[0];
+          if (postOffice) {
+            const resolvedCity = postOffice.Block && postOffice.Block !== 'NA'
+              ? postOffice.District || postOffice.Block
+              : (postOffice.District || postOffice.Region || '');
+            const matchedState = matchIndianState(postOffice.State);
+            if (resolvedCity) setCity(resolvedCity);
+            if (matchedState) setState(matchedState);
+            setCountry('India');
+            setPinLookupStatus('found');
+            setPinLookupText(`${resolvedCity}${matchedState ? `, ${matchedState}` : ''}, India`);
+          } else {
+            setPinLookupStatus('not_found');
+            setPinLookupText('PIN code not found — please enter city & state manually.');
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setPinLookupStatus('');
+            setPinLookupText('');
+          }
+        });
+      return () => { cancelled = true; };
+    }
+
+    // 2. International postal lookup via Zippopotam (US, GB, CA, AU, DE, FR, etc.)
+    const zippoSupported = ['US', 'GB', 'CA', 'AU', 'DE', 'FR'];
+    if (zippoSupported.includes(selectedCountryConfig.code) && trimmed.length >= 3) {
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        const lookupKey = selectedCountryConfig.code === 'CA' || selectedCountryConfig.code === 'GB'
+          ? trimmed.split(' ')[0]
+          : trimmed;
+        setPinLookupStatus('loading');
+        setPinLookupText('Looking up postal code...');
+        fetch(`https://api.zippopotam.us/${selectedCountryConfig.code.toLowerCase()}/${encodeURIComponent(lookupKey)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (cancelled) return;
+            const place = data?.places?.[0];
+            if (place) {
+              const resolvedCity = place['place name'] || '';
+              const resolvedState = place.state || '';
+              if (resolvedCity) setCity(resolvedCity);
+              if (resolvedState) setState(resolvedState);
+              setPinLookupStatus('found');
+              setPinLookupText(`${resolvedCity}${resolvedState ? `, ${resolvedState}` : ''}, ${selectedCountryConfig.name}`);
+            } else {
+              setPinLookupStatus('');
+              setPinLookupText('');
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setPinLookupStatus('');
+              setPinLookupText('');
+            }
+          });
+      }, 450);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    }
+
+    setPinLookupStatus('');
+    setPinLookupText('');
+  }, [zip, country, selectedCountryConfig.code, selectedCountryConfig.name]);
 
   // Shipping Method
   const [shippingMethod, setShippingMethod] = useState('standard'); // 'standard', 'express', 'whiteglove'
@@ -49,7 +177,7 @@ export default function CheckoutPage({
   // Payment State
   const [paymentTab, setPaymentTab] = useState('upi'); // 'upi', 'card', 'gpay_phonepe', 'netbanking', 'cod'
   const [upiId, setUpiId] = useState('');
-  const [selectedUpiApp, setSelectedUpiApp] = useState('gpay'); // 'gpay' | 'phonepe'
+  const [selectedUpiApp, setSelectedUpiApp] = useState('phonepe'); // 'phonepe' | 'gpay' | 'paytm' | 'cred' | 'amazonpay' | 'bhim'
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [cardNumber, setCardNumber] = useState('4532 •••• •••• 8912');
   const [cardName, setCardName] = useState('Patron Member');
@@ -95,10 +223,22 @@ export default function CheckoutPage({
   const discountAmount = (subtotal * discountPercent) / 100;
   const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost);
 
-  const merchantUpiId = import.meta.env.VITE_MERCHANT_UPI_ID || 'annettepure@okhdfcbank';
-  const upiPayUri = `upi://pay?pa=${encodeURIComponent(merchantUpiId)}&pn=${encodeURIComponent('Annette Pure')}&am=${grandTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Annette Pure Order')}`;
+  // Always compute INR total for NPCI UPI QR (cu=INR requires INR amount)
+  const subtotalInr = cartItems.reduce((acc, item) => acc + ((item.price || 0) * item.quantity), 0);
+  const shippingInr = shippingMethod === 'standard' ? (subtotalInr >= 1499 ? 0 : 99) : (shippingMethod === 'express' ? 199 : 399);
+  const grandTotalInr = Math.max(0, subtotalInr - (subtotalInr * discountPercent) / 100 + shippingInr);
+
+  // Only generate direct VPA QR code when a real merchant UPI ID is configured via VITE_MERCHANT_UPI_ID
+  const configuredMerchantUpiId = (import.meta.env.VITE_MERCHANT_UPI_ID || '').trim();
+  const upiPayUri = configuredMerchantUpiId
+    ? `upi://pay?pa=${encodeURIComponent(configuredMerchantUpiId)}&pn=${encodeURIComponent('Annette Pure')}&am=${grandTotalInr.toFixed(2)}&cu=INR&tn=AnnettePureOrder`
+    : '';
 
   useEffect(() => {
+    if (!upiPayUri) {
+      setQrCodeUrl('');
+      return;
+    }
     QRCode.toDataURL(upiPayUri, {
       width: 176,
       margin: 1,
@@ -237,10 +377,11 @@ export default function CheckoutPage({
     }
 
     let paymentResult = null;
+    const activeAppLabel = UPI_APPS.find((a) => a.id === selectedUpiApp)?.label || 'UPI App';
     const methodLabels = {
       upi: upiId.trim() ? `UPI (${upiId.trim()})` : 'UPI / QR (Razorpay)',
       card: 'Credit / Debit Card (Razorpay)',
-      gpay_phonepe: `${selectedUpiApp === 'phonepe' ? 'PhonePe' : 'Google Pay'}${upiId.trim() ? ` (${upiId.trim()})` : ' / QR'}`,
+      gpay_phonepe: `${activeAppLabel}${upiId.trim() ? ` (${upiId.trim()})` : ' / QR'}`,
       netbanking: `NetBanking (${selectedBank})`,
       cod: 'Cash on Delivery (Pay on Arrival)'
     };
@@ -488,7 +629,7 @@ export default function CheckoutPage({
 
           {currentStep === 1 && (
             <div className="step-card">
-              <h2 className="step-title">1. Contact & Shipping Destination (India)</h2>
+              <h2 className="step-title">1. Contact & Shipping Destination ({country})</h2>
               <div className="form-grid-2">
                 <div className="form-group">
                   <label>Email Address for Tracking Updates *</label>
@@ -511,20 +652,88 @@ export default function CheckoutPage({
                 <label>Landmark / Area (Optional)</label>
                 <input type="text" placeholder="e.g. Near Kemps Corner" value={apt} onChange={(e) => setApt(e.target.value)} className="form-input" />
               </div>
-              <div className="form-grid-3">
+
+              {/* Country & PIN/Postal Code first — auto-reveals City, State & Country */}
+              <div className="form-grid-2">
                 <div className="form-group">
-                  <label>City *</label>
-                  <input type="text" required value={city} onChange={(e) => setCity(e.target.value)} className="form-input" />
-                </div>
-                <div className="form-group">
-                  <label>State *</label>
-                  <select value={state} onChange={(e) => setState(e.target.value)} className="form-input">
-                    {INDIAN_STATES.map((st) => (<option key={st} value={st}>{st}</option>))}
+                  <label htmlFor="checkout-country">Country *</label>
+                  <select
+                    id="checkout-country"
+                    value={country}
+                    onChange={(e) => {
+                      const nextCountry = e.target.value;
+                      setCountry(nextCountry);
+                      setPinLookupStatus('');
+                      setPinLookupText('');
+                      if (nextCountry === 'India') {
+                        setState('Maharashtra');
+                      } else {
+                        setState('');
+                      }
+                    }}
+                    className="form-input"
+                  >
+                    {COUNTRY_CONFIGS.map((c) => (
+                      <option key={c.code} value={c.name}>{c.name}</option>
+                    ))}
                   </select>
                 </div>
                 <div className="form-group">
-                  <label>PIN Code *</label>
-                  <input type="text" required maxLength={6} placeholder="400026" value={zip} onChange={(e) => setZip(e.target.value)} className="form-input" />
+                  <label htmlFor="checkout-postal">{selectedCountryConfig.postalLabel}</label>
+                  <input
+                    id="checkout-postal"
+                    type="text"
+                    required={selectedCountryConfig.postalRequired}
+                    maxLength={country === 'India' ? 6 : 12}
+                    placeholder={selectedCountryConfig.postalPlaceholder}
+                    value={zip}
+                    onChange={(e) => setZip(e.target.value)}
+                    className="form-input"
+                  />
+                  {pinLookupText && (
+                    <span className={`pin-lookup-hint ${pinLookupStatus}`}>
+                      <MapPin size={12} />
+                      <span>{pinLookupText}</span>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-grid-2">
+                <div className="form-group">
+                  <label htmlFor="checkout-city">City / Town *</label>
+                  <input
+                    id="checkout-city"
+                    type="text"
+                    required
+                    placeholder="Auto-filled from PIN or enter city"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="form-input"
+                  />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="checkout-state">{selectedCountryConfig.stateLabel}</label>
+                  {country === 'India' ? (
+                    <select
+                      id="checkout-state"
+                      value={state}
+                      onChange={(e) => setState(e.target.value)}
+                      className="form-input"
+                    >
+                      {INDIAN_STATES.map((st) => (<option key={st} value={st}>{st}</option>))}
+                    </select>
+                  ) : (
+                    <input
+                      id="checkout-state"
+                      type="text"
+                      required
+                      placeholder={country === 'Ireland' ? 'e.g. Dublin, Cork' : 'Enter State / County / Region'}
+                      value={state}
+                      onChange={(e) => setState(e.target.value)}
+                      className="form-input"
+                    />
+                  )}
                 </div>
               </div>
               <div className="form-checkbox-row">
@@ -629,34 +838,54 @@ export default function CheckoutPage({
                         {qrCodeUrl ? (
                           <img src={qrCodeUrl} alt="Scan UPI QR Code to Pay" className="upi-qr-img" />
                         ) : (
-                          <QrCode size={96} color="#2D2A26" />
+                          <div className="upi-qr-unconfigured">
+                            <QrCode size={48} color="#8A8478" />
+                            <span>Live QR opens on clicking Pay Now via Razorpay</span>
+                          </div>
                         )}
                       </div>
-                      <span className="upi-qr-caption">Scan with any UPI App &bull; {formatPrice(grandTotal)}</span>
+                      <span className="upi-qr-caption">
+                        {qrCodeUrl
+                          ? `Scan with any UPI App • ₹${grandTotalInr.toFixed(2)}`
+                          : 'Set VITE_MERCHANT_UPI_ID for direct inline QR'}
+                      </span>
                     </div>
                     <div className="upi-input-col">
                       <p className="upi-panel-heading">
                         <strong>Instant UPI Payment</strong>
                       </p>
                       <p className="upi-panel-sub">
-                        Scan the QR code or enter your UPI ID below to approve the payment request on your phone.
+                        Choose your preferred UPI app or enter your UPI ID to receive a payment prompt on your phone.
                       </p>
-                      <div className="form-group" style={{ marginBottom: '12px' }}>
-                        <label htmlFor="upi-id-input">Enter Your UPI ID *</label>
+                      <div className="gpay-phonepe-pills">
+                        {UPI_APPS.map((app) => (
+                          <button
+                            key={app.id}
+                            type="button"
+                            className={`upi-app-pill ${selectedUpiApp === app.id ? 'selected' : ''}`}
+                            onClick={() => setSelectedUpiApp(app.id)}
+                          >
+                            {app.img ? (
+                              <img src={app.img} alt={app.label} />
+                            ) : (
+                              <span className="upi-app-text-badge">{app.badge}</span>
+                            )}
+                            <span>{app.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <div className="form-group" style={{ marginBottom: '6px' }}>
+                        <label htmlFor="upi-id-input">
+                          Enter Your {UPI_APPS.find((a) => a.id === selectedUpiApp)?.label || 'UPI'} ID *
+                        </label>
                         <input
                           id="upi-id-input"
                           type="text"
-                          placeholder="yourname@okhdfcbank"
+                          placeholder={UPI_APPS.find((a) => a.id === selectedUpiApp)?.placeholder || 'yourname@okhdfcbank'}
                           value={upiId}
                           onChange={(e) => setUpiId(e.target.value)}
                           className="form-input"
                         />
-                      </div>
-                      <div className="upi-apps-strip">
-                        <img src="/video/Google_pay.png" alt="Google Pay" />
-                        <img src="/video/phone_pe.png" alt="PhonePe" />
-                        <img src="/video/pay_tm.png" alt="Paytm" />
-                        <img src="/video/bhim_pay.png" alt="BHIM" />
                       </div>
                     </div>
                   </div>
@@ -692,48 +921,56 @@ export default function CheckoutPage({
                     <div className="upi-qr-col">
                       <div className="upi-qr-frame">
                         {qrCodeUrl ? (
-                          <img src={qrCodeUrl} alt="GPay / PhonePe QR Code" className="upi-qr-img" />
+                          <img src={qrCodeUrl} alt="UPI Apps QR Code" className="upi-qr-img" />
                         ) : (
-                          <QrCode size={96} color="#2D2A26" />
+                          <div className="upi-qr-unconfigured">
+                            <QrCode size={48} color="#8A8478" />
+                            <span>Live QR opens on clicking Pay Now via Razorpay</span>
+                          </div>
                         )}
                       </div>
-                      <span className="upi-qr-caption">Scan with GPay / PhonePe &bull; {formatPrice(grandTotal)}</span>
+                      <span className="upi-qr-caption">
+                        {qrCodeUrl
+                          ? `Scan with PhonePe / GPay / Paytm • ₹${grandTotalInr.toFixed(2)}`
+                          : 'Set VITE_MERCHANT_UPI_ID for direct inline QR'}
+                      </span>
                     </div>
                     <div className="upi-input-col">
                       <p className="upi-panel-heading">
-                        <strong>GPay / PhonePe Express Checkout</strong>
+                        <strong>PhonePe / GPay / Paytm / CRED / Amazon Pay</strong>
                       </p>
                       <div className="gpay-phonepe-pills">
-                        <button
-                          type="button"
-                          className={`upi-app-pill ${selectedUpiApp === 'gpay' ? 'selected' : ''}`}
-                          onClick={() => setSelectedUpiApp('gpay')}
-                        >
-                          <img src="/video/Google_pay.png" alt="Google Pay" />
-                          <span>Google Pay</span>
-                        </button>
-                        <button
-                          type="button"
-                          className={`upi-app-pill ${selectedUpiApp === 'phonepe' ? 'selected' : ''}`}
-                          onClick={() => setSelectedUpiApp('phonepe')}
-                        >
-                          <img src="/video/phone_pe.png" alt="PhonePe" />
-                          <span>PhonePe</span>
-                        </button>
+                        {UPI_APPS.map((app) => (
+                          <button
+                            key={app.id}
+                            type="button"
+                            className={`upi-app-pill ${selectedUpiApp === app.id ? 'selected' : ''}`}
+                            onClick={() => setSelectedUpiApp(app.id)}
+                          >
+                            {app.img ? (
+                              <img src={app.img} alt={app.label} />
+                            ) : (
+                              <span className="upi-app-text-badge">{app.badge}</span>
+                            )}
+                            <span>{app.label}</span>
+                          </button>
+                        ))}
                       </div>
                       <div className="form-group" style={{ marginBottom: '8px' }}>
-                        <label htmlFor="gpay-upi-id-input">Enter Your {selectedUpiApp === 'phonepe' ? 'PhonePe' : 'Google Pay'} UPI ID *</label>
+                        <label htmlFor="gpay-upi-id-input">
+                          Enter Your {UPI_APPS.find((a) => a.id === selectedUpiApp)?.label || 'UPI'} ID *
+                        </label>
                         <input
                           id="gpay-upi-id-input"
                           type="text"
-                          placeholder={selectedUpiApp === 'phonepe' ? 'yourmobile@ybl' : 'yourname@okicici'}
+                          placeholder={UPI_APPS.find((a) => a.id === selectedUpiApp)?.placeholder || 'yourname@okicici'}
                           value={upiId}
                           onChange={(e) => setUpiId(e.target.value)}
                           className="form-input"
                         />
                       </div>
                       <span className="upi-helper-note">
-                        Or scan our QR code directly using Google Pay or PhonePe on your mobile.
+                        Select your app, enter your UPI ID for a mobile approval popup, or scan the QR code.
                       </span>
                     </div>
                   </div>
@@ -823,9 +1060,46 @@ export default function CheckoutPage({
             )}
             <div className="summary-items-list">
               {cartItems.map((item) => (
-                <div className="summary-item" key={item.id}>
-                  <div className="summary-img-wrap"><img src={item.image} alt={item.title} /><span className="summary-item-qty">{item.quantity}</span></div>
-                  <div className="summary-item-details"><h4>{item.title}</h4><span>100% Soy &bull; 11 oz</span></div>
+                <div className="summary-item summary-item-editable" key={item.id}>
+                  <div className="summary-img-wrap">
+                    <img src={item.image} alt={item.title} />
+                    <span className="summary-item-qty">{item.quantity}</span>
+                  </div>
+                  <div className="summary-item-details">
+                    <h4>{item.title}</h4>
+                    <span>100% Soy &bull; 11 oz</span>
+                    <div className="summary-qty-actions">
+                      <div className="qty-selector summary-qty-selector">
+                        <button
+                          type="button"
+                          className="qty-btn"
+                          onClick={() => onUpdateQty && onUpdateQty(item.id, item.quantity - 1)}
+                          aria-label={`Decrease quantity of ${item.title}`}
+                        >
+                          <Minus size={11} />
+                        </button>
+                        <span className="qty-val">{item.quantity}</span>
+                        <button
+                          type="button"
+                          className="qty-btn"
+                          onClick={() => onUpdateQty && onUpdateQty(item.id, item.quantity + 1)}
+                          aria-label={`Increase quantity of ${item.title}`}
+                        >
+                          <Plus size={11} />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="summary-remove-btn"
+                        onClick={() => onRemoveItem && onRemoveItem(item.id)}
+                        aria-label={`Remove ${item.title}`}
+                        title="Remove item"
+                      >
+                        <Trash2 size={13} />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
                   <span className="summary-item-price">{formatPrice((convertPrice(item.price, item.priceEur) ?? item.price) * item.quantity)}</span>
                 </div>
               ))}

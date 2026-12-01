@@ -263,6 +263,8 @@ const handleNavigate = (page, params = {}) => {
   {currentPage === 'checkout' && (
   <CheckoutPage
     cartItems={cartItems}
+    onUpdateQty={handleUpdateQty}
+    onRemoveItem={handleRemoveItem}
     onClearCart={handleClearCart}
     onNavigate={handleNavigate}
     appliedDiscount={navParams.appliedDiscount || 0}
